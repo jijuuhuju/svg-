@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scratchのための簡単SVGアートメーカー</title>
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 10px; background: #f0f4f8; display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; }
+    h1 { font-size: 20px; color: #855cd6; margin: 0 0 10px 0; text-align: center; }
+    
+    /* 画面全体のレイアウト */
+    .container { display: flex; flex: 1; gap: 10px; height: calc(100% - 40px); }
+    
+    /* 左側：設定パネル */
+    .toolbar { width: 160px; background: white; padding: 15px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); display: flex; flex-direction: column; gap: 15px; }
+    .tool-group { display: flex; flex-direction: column; gap: 5px; }
+    label { font-size: 12px; font-weight: bold; color: #666; }
+    select, input[type="color"], input[type="range"] { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+    
+    /* 右側：キャンバスエリア */
+    .canvas-area { flex: 1; background: white; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); position: relative; overflow: hidden; display: flex; justify-content: center; align-items: center; }
+    svg { background: #fafafa; border: 1px dashed #ccc; cursor: crosshair; box-shadow: inset 0 0 10px rgba(0,0,0,0.05); }
+    
+    /* ボタン類のスタイル */
+    button { padding: 10px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; }
+    .btn-main { background: #855cd6; color: white; margin-top: auto; }
+    .btn-main:hover { background: #724bb7; }
+    .btn-clear { background: #ff4d4d; color: white; }
+    .btn-clear:hover { background: #e03d3d; }
+  </style>
+</head>
+<body>
+
+  <h1>🎨 Scratch用 簡単SVGアートメーカー</h1>
+
+  <div class="container">
+    <!-- 設定パネル -->
+    <div class="toolbar">
+      <div class="tool-group">
+        <label>① かたち</label>
+        <select id="shapeSelect">
+          <option value="circle">まる (○)</option>
+          <option value="rect">しかく (□)</option>
+          <option value="star">きらきら (★)</option>
+        </select>
+      </div>
+
+      <div class="tool-group">
+        <label>② いろ</label>
+        <input type="color" id="colorPicker" value="#855cd6">
+      </div>
+
+      <div class="tool-group">
+        <label>③ おおきさ</label>
+        <input type="range" id="sizeSlider" min="10" max="150" value="50">
+      </div>
+
+      <button class="btn-clear" id="clearBtn">ぜんぶ消す</button>
+      <button class="btn-main" id="downloadBtn">🚀 SVGとして保存</button>
+    </div>
+
+    <!-- キャンバス (Scratchの標準サイズ 480x360 に合わせて配置) -->
+    <div class="canvas-area">
+      <svg id="artCanvas" width="480" height="360" viewBox="0 0 480 360"></svg>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('artCanvas');
+    const shapeSelect = document.getElementById('shapeSelect');
+    const colorPicker = document.getElementById('colorPicker');
+    const sizeSlider = document.getElementById('sizeSlider');
+
+    // キャンバスをタッチ、またはクリックしたときに図形を描く
+    canvas.addEventListener('pointerdown', (e) => {
+      // SVGキャンバス内でのタッチ座標を正確に計算
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 480;
+      const y = ((e.clientY - rect.top) / rect.height) * 360;
+
+      const shape = shapeSelect.value;
+      const color = colorPicker.value;
+      const size = parseInt(sizeSlider.value);
+
+      let newElement;
+
+      if (shape === 'circle') {
+        // まるを作る
+        newElement = document.createElementNS('http://w3.org', 'circle');
+        newElement.setAttribute('cx', x);
+        newElement.setAttribute('cy', y);
+        newElement.setAttribute('r', size / 2);
+      } else if (shape === 'rect') {
+        // しかくを作る
+        newElement = document.createElementNS('http://w3.org', 'rect');
+        newElement.setAttribute('x', x - size / 2);
+        newElement.setAttribute('y', y - size / 2);
+        newElement.setAttribute('width', size);
+        newElement.setAttribute('height', size);
+        newElement.setAttribute('rx', 4); // 少し角を丸くしてオシャレに
+      } else if (shape === 'star') {
+        // 星（きらきら十字）を作る
+        newElement = document.createElementNS('http://w3.org', 'path');
+        const r = size / 2;
+        // 十字にへこんだ可愛い形のパスデータ
+        const pathData = `M ${x} ${y-r} Q ${x} ${y} ${x+r} ${y} Q ${x} ${y} ${x} ${y+r} Q ${x} ${y} ${x-r} ${y} Q ${x} ${y} ${x} ${y-r} Z`;
+        newElement.setAttribute('d', pathData);
+      }
+
+      // 色を設定してキャンバスに追加
+      newElement.setAttribute('fill', color);
+      canvas.appendChild(newElement);
+    });
+
+    // ぜんぶ消すボタン
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      canvas.innerHTML = '';
+    });
+
+    // SVGとして保存してダウンロード
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      // SVGのコードをテキストとして取得
+      const svgData = new XMLSerializer().serializeToString(canvas);
+      // キャラクター画像用のデータ（Blob）を作成
+      const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const svgUrl = URL.createObjectURL(svgBlob);
+      
+      // ダウンロードリンクを作って自動クリック
+      const downloadLink = document.createElement('a');
+      downloadLink.href = svgUrl;
+      downloadLink.download = 'scratch_art.svg';
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      document.body.removeChild(downloadLink);
+    });
+  </script>
+
+</body>
+</html>
